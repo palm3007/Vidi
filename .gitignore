@@ -1,0 +1,8 @@
+venv/
+downloads/
+bot_api_data/
+.env
+__pycache__/
+*.pyc
+bot.log
+bot_error.log
