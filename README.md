@@ -21,25 +21,111 @@ Telegram-бот: кидаешь ссылку — получаешь видео/�
   `photo`, Telegram сам пережмёт картинку, и до "максимального качества"
   уже не дотянет.
 
-## Установка (macOS, Apple Silicon)
+## Установка
+
+Для работы нужен **Python 3.12+** и **ffmpeg** (ffmpeg склеивает отдельные
+потоки видео и аудио в один файл — без него не получится максимальное
+качество на YouTube/TikTok).
+
+### 1. Скачать код
+
+Либо клонируй через git, либо скачай ZIP с GitHub и распакуй:
+
+```bash
+git clone https://github.com/palm3007/Vidi.git
+cd Vidi
+```
+
+### 2. Поставить системные зависимости и собрать окружение
+
+Команды зависят от ОС. Дальше везде считаем, что ты уже в папке `Vidi`.
+
+**Linux (Debian / Ubuntu / Mint):**
+
+```bash
+sudo apt update
+sudo apt install python3 python3-venv python3-pip ffmpeg
+python3 -m venv venv
+source venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env
+```
+
+Fedora / RHEL:
+
+```bash
+sudo dnf install python3 python3-pip ffmpeg
+```
+
+Arch / Manjaro:
+
+```bash
+sudo pacman -S python python-pip ffmpeg
+```
+
+**Windows 10 / 11:**
+
+Сначала поставь Python и ffmpeg. Удобнее всего через winget в PowerShell
+(запусти **от имени администратора**):
+
+```powershell
+winget install Python.Python.3.12
+winget install Gyan.FFmpeg
+```
+
+Либо вручную: установи Python 3.12+ с `python.org` (при установке
+обязательно поставь галочку **«Add Python to PATH»**) и распакуй ffmpeg
+с `ffmpeg.org`, добавив путь к папке `bin` в системную переменную `PATH`.
+После этого **перезапусти терминал**, чтобы изменения вступили в силу.
+
+Дальше — в `cmd` или PowerShell из папки проекта:
+
+```powershell
+python -m venv venv
+venv\Scripts\activate
+pip install -r requirements.txt
+copy .env.example .env
+```
+
+**macOS (Apple Silicon):**
 
 ```bash
 brew install python@3.12 ffmpeg
-cd Vidi
 python3.12 -m venv venv
 source venv/bin/activate
 pip install -r requirements.txt
 cp .env.example .env
 ```
 
+### 3. Вписать токен бота
+
 Впиши токен от @BotFather в `.env` → `BOT_TOKEN=...`
 
 ## Запуск
 
+Активируй виртуальное окружение (если ещё не активировано) и запусти бота:
+
 ```bash
+# Linux / macOS
 source venv/bin/activate
 python main.py
 ```
+
+```powershell
+# Windows
+venv\Scripts\activate
+python main.py
+```
+
+В терминале должна появиться строка вида:
+
+```
+... | INFO | __main__ | Бот запущен, папка загрузок: .../downloads
+```
+
+Открой чат со своим ботом, отправь `/start`, затем кинь ссылку на видео
+с YouTube/TikTok/Twitter — через несколько секунд придёт файл.
+Остановить бота — `Ctrl+C` в терминале.
 
 ## Лимит Telegram на размер файла
 
@@ -55,12 +141,53 @@ python main.py
 
 ## Чтобы бот жил как сервис (пережил перезапуск/выход из сессии)
 
-Правильный macOS-способ — `launchd`. В комплекте пример:
-`com.egor.vidi.plist.example`.
+Пока бот запущен командой `python main.py` в открытом терминале, он
+остановится при закрытии терминала или перезагрузке. Штатный способ
+сделать его фоновым зависит от ОС.
+
+**macOS — `launchd`.** В комплекте пример: `com.egor.vidi.plist.example`.
 
 1. Скопируй его в `~/Library/LaunchAgents/com.egor.vidi.plist`
 2. Замени все `/ПОЛНЫЙ/ПУТЬ/К/Vidi` на реальный путь
 3. `launchctl load ~/Library/LaunchAgents/com.egor.vidi.plist`
+
+**Linux — `systemd` (на примере Ubuntu/Debian).**
+
+Создай `/etc/systemd/system/vidi.service`:
+
+```ini
+[Unit]
+Description=Vidi Telegram bot
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=/ПОЛНЫЙ/ПУТЬ/К/Vidi
+ExecStart=/ПОЛНЫЙ/ПУТЬ/К/Vidi/venv/bin/python main.py
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target
+```
+
+Замени `/ПОЛНЫЙ/ПУТЬ/К/Vidi` на реальный путь (`pwd` внутри папки), затем:
+
+```bash
+sudo systemctl daemon-reload
+sudo systemctl enable --now vidi
+```
+
+Проверка — `systemctl status vidi`, логи — `journalctl -u vidi -f`.
+
+**Windows** — Планировщик задач (Task Scheduler): создай задачу с
+действием «Запуск программы», в качестве программы укажи
+`C:\ПОЛНЫЙ\ПУТЬ\К\Vidi\venv\Scripts\python.exe`, а аргумента — `main.py`,
+рабочую папку — путь к проекту; включи «Run whether user is logged on
+or not». Как альтернатива — утилита [NSSM](https://nssm.cc/) для запуска
+как настоящей службы.
+
+Полный разбор (включая сборку Local Bot API Server, который снимает
+лимит 50 МБ) — в `INSTALL.md`.
 
 ## Обязательно: обновляй yt-dlp
 
